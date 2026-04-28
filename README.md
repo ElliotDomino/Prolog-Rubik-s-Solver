@@ -1,1 +1,1 @@
-# Prolog-Rubik-s-Solver
+# Prolog Rubik's Solver
