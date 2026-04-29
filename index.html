@@ -237,6 +237,14 @@
         return;
       }
 
+      const validateQuery = `check_cube(${cube}, Status).`;
+
+      session.query(validateQuery);
+
+      session.answer(answer => {
+        console.log("Validation:", pl.format_answer(answer));
+      });
+
       const query = `solve_cube(${cube}, Solution).`;
 
       session.query(query);

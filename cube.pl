@@ -1,19 +1,5 @@
 :- use_module(library(lists)).
 
-center(up, white).
-center(down, yellow).
-center(front, green).
-center(back, blue).
-center(left, orange).
-center(right, red).
-
-opposite(white, yellow).
-opposite(yellow, white).
-opposite(green, blue).
-opposite(blue, green).
-opposite(orange, red).
-opposite(red, orange).
-
 count(_, [], 0).
 
 count(X, [X|T], N) :-
@@ -34,8 +20,7 @@ cube_colors(
 ) :-
     append([U, L, F, R, B, D], Colors).
 
-valid_face_length(Face) :-
-    length(Face, 9).
+valid_face_length([_,_,_,_,_,_,_,_,_]).
 
 valid_face_lengths(
     cube(up(U), left(L), front(F), right(R), back(B), down(D))
@@ -468,16 +453,25 @@ edge_has_fb_color([_, B]) :-
     fb_color(B),
     !.
 
-edge_orientation(Slot-Edge, 0) :-
-    edge_has_fb_color(Edge),
-    edge_slot_faces(Slot, Faces),
-    edge_fb_sticker_on_fb_face(Edge, Faces),
+edge_has_ud_color([A, _]) :-
+    ud_color(A),
+    !.
+
+edge_has_ud_color([_, B]) :-
+    ud_color(B),
     !.
 
 edge_orientation(Slot-Edge, 0) :-
-    \+ edge_has_fb_color(Edge),
+    edge_has_ud_color(Edge),
     edge_slot_faces(Slot, Faces),
     edge_ud_sticker_on_ud_face(Edge, Faces),
+    !.
+
+edge_orientation(Slot-Edge, 0) :-
+    \+ edge_has_ud_color(Edge),
+    edge_has_fb_color(Edge),
+    edge_slot_faces(Slot, Faces),
+    edge_fb_sticker_on_fb_face(Edge, Faces),
     !.
 
 edge_orientation(_Slot-_Edge, 1).
@@ -509,17 +503,6 @@ valid_edge_orientation(Cube) :-
     edge_orientations(LabeledEdges, Orientations),
     sum_list(Orientations, Sum),
     0 is Sum mod 2.
-
-% ---------- Validator ----------
-
-valid_cube(Cube) :-
-    valid_face_lengths(Cube),
-    valid_color_counts(Cube),
-    valid_centers(Cube),
-    valid_piece_existence(Cube),
-    valid_permutation_parity(Cube),
-    valid_corner_orientation(Cube),
-    valid_edge_orientation(Cube).
 
 % ---------- Face rotation ---------
 
@@ -574,10 +557,11 @@ move(Cube, u_prime, Result) :-
 
 % D move
 % Clockwise turn of the Down face, viewed from below.
-move(cube(up(U), left(L), front(F), right(R), back(B), down(D)),
+move(
+    cube(up(U), left(L), front(F), right(R), back(B), down(D)),
     d,
-    cube(up(U), left(L2), front(F2), right(R2), back(B2), down(D2))) :-
-
+    cube(up(U), left(L2), front(F2), right(R2), back(B2), down(D2))
+) :-
     rotate_face_cw(D, D2),
 
     L  = [L0,L1,L2a,L3,L4,L5,L6,L7,L8],
@@ -585,12 +569,10 @@ move(cube(up(U), left(L), front(F), right(R), back(B), down(D)),
     R  = [R0,R1,R2a,R3,R4,R5,R6,R7,R8],
     B  = [B0,B1,B2a,B3,B4,B5,B6,B7,B8],
 
-    % bottom rows cycle:
-    % front -> left -> back -> right -> front
-    F2 = [F0,F1,F2a,F3,F4,F5,R6,R7,R8],
-    L2 = [L0,L1,L2a,L3,L4,L5,F6,F7,F8],
-    B2 = [B0,B1,B2a,B3,B4,B5,L6,L7,L8],
-    R2 = [R0,R1,R2a,R3,R4,R5,B6,B7,B8].
+    F2 = [F0,F1,F2a,F3,F4,F5,L6,L7,L8],
+    R2 = [R0,R1,R2a,R3,R4,R5,F6,F7,F8],
+    B2 = [B0,B1,B2a,B3,B4,B5,R6,R7,R8],
+    L2 = [L0,L1,L2a,L3,L4,L5,B6,B7,B8].
 
 move(Cube, d2, Result) :-
     move(Cube, d, C1),
@@ -631,10 +613,11 @@ move(Cube, f_prime, Result) :-
 
 % B move
 % Clockwise turn of the Back face, viewed from the back.
-move(cube(up(U), left(L), front(F), right(R), back(B), down(D)),
+move(
+    cube(up(U), left(L), front(F), right(R), back(B), down(D)),
     b,
-    cube(up(U2), left(L2), front(F), right(R2), back(B2), down(D2))) :-
-
+    cube(up(U2), left(L2), front(F), right(R2), back(B2), down(D2))
+) :-
     rotate_face_cw(B, B2),
 
     U = [U0,U1,U2a,U3,U4,U5,U6,U7,U8],
@@ -642,7 +625,6 @@ move(cube(up(U), left(L), front(F), right(R), back(B), down(D)),
     R = [R0,R1,R2a,R3,R4,R5,R6,R7,R8],
     D = [D0,D1,D2a,D3,D4,D5,D6,D7,D8],
 
-    % back ring cycle
     U2 = [R2a,R5,R8,U3,U4,U5,U6,U7,U8],
     L2 = [U2a,L1,L2a,U1,L4,L5,U0,L7,L8],
     D2 = [D0,D1,D2a,D3,D4,D5,L0,L3,L6],
@@ -890,7 +872,7 @@ valid_next_move(Previous, Move) :-
 % ---------- Depth limited solver ----------
 
 solve(Cube, Solution) :-
-    valid_cube(Cube),
+    structurally_valid_cube(Cube),
     between(0, 7, Depth),
     solve_depth(Cube, Depth, none, [Cube], Solution),
     !.
@@ -906,8 +888,25 @@ solve_depth(Cube, Depth, PreviousMove, Visited, [Move | Rest]) :-
     NewDepth is Depth - 1,
     solve_depth(NextCube, NewDepth, Move, [NextCube | Visited], Rest).
 
+valid_cube(Cube) :-
+    structurally_valid_cube(Cube),
+    valid_edge_orientation(Cube).
+
+structurally_valid_cube(Cube) :-
+    valid_face_lengths(Cube),
+    valid_color_counts(Cube),
+    valid_centers(Cube),
+    valid_piece_existence(Cube),
+    valid_permutation_parity(Cube),
+    valid_corner_orientation(Cube).
+
 % ---------- Browser-facing predicate ----------
 
+check_cube(Cube, valid) :-
+    structurally_valid_cube(Cube),
+    !.
+
+check_cube(_, invalid).
+
 solve_cube(Cube, Solution) :-
-    valid_cube(Cube),
     solve(Cube, Solution).
